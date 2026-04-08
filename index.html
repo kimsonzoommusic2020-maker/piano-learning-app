@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <link rel="manifest" href="manifest.json">
+    <meta charset="UTF-8">
+    <title>Piano Level 1: Gold Edition</title>
+    <script src="https://unpkg.com/vexflow@4.2.2/build/cjs/vexflow.js"></script>
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; background: #0a0a0a; color: white; display: flex; flex-direction: column; align-items: center; padding: 20px; }
+        #staff-container { background: white; padding: 25px; border-radius: 20px; margin-top: 20px; box-shadow: 0 0 50px rgba(241, 196, 15, 0.4); width: 900px; min-height: 480px; }
+        #status { font-size: 1.8rem; color: #f1c40f; margin-bottom: 15px; font-weight: bold; text-transform: uppercase; letter-spacing: 2.5px; text-shadow: 0 0 10px rgba(241, 196, 15, 0.3); }
+        button { padding: 18px 45px; font-size: 1.2rem; cursor: pointer; background: #2ecc71; color: white; border: none; border-radius: 50px; font-weight: bold; transition: 0.3s; box-shadow: 0 5px 15px rgba(0,0,0,0.3); }
+        button:hover { background: #27ae60; transform: scale(1.05); }
+        .row-div { margin-bottom: 25px; border-bottom: 2px solid #f0f0f0; min-height: 140px; }
+        #victory-screen {
+            display: none; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            background: #000; color: #f1c40f; padding: 60px 100px; border-radius: 30px; border: 8px solid #f1c40f;
+            text-align: center; z-index: 1000; box-shadow: 0 0 100px #f1c40f;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="status">🏆 Level 1: Twinkle Twinkle 🏆</div>
+    <button id="startBtn" onclick="initAudio()">Start Game</button>
+
+    <div id="victory-screen">
+        <h1 style="font-size: 6rem; margin: 0;">YOU DID IT !</h1>
+        <p style="font-size: 2rem; color: white; margin-top: 10px;">LEVEL COMPLETE</p>
+        <button onclick="location.reload()" style="background: #f1c40f; color: black; margin-top: 30px; border-radius: 50px; padding: 15px 40px; font-weight: bold; border: none; cursor: pointer;">PLAY AGAIN</button>
+    </div>
+
+    <div id="staff-container">
+        <div id="line1" class="row-div"></div>
+        <div id="line2" class="row-div"></div>
+        <div id="line3" class="row-div"></div>
+    </div>
+
+    <script>
+        const melody = [
+            { key: "c/4", midi: 60 }, { key: "c/4", midi: 60 }, { key: "g/4", midi: 67 }, { key: "g/4", midi: 67 }, { key: "a/4", midi: 69 }, { key: "a/4", midi: 69 }, { key: "g/4", midi: 67 },
+            { key: "f/4", midi: 65 }, { key: "f/4", midi: 65 }, { key: "e/4", midi: 64 }, { key: "e/4", midi: 64 }, { key: "d/4", midi: 62 }, { key: "d/4", midi: 62 }, { key: "c/4", midi: 60 },
+            { key: "g/4", midi: 67 }, { key: "g/4", midi: 67 }, { key: "f/4", midi: 65 }, { key: "f/4", midi: 65 }, { key: "e/4", midi: 64 }, { key: "e/4", midi: 64 }, { key: "d/4", midi: 62 },
+            { key: "g/4", midi: 67 }, { key: "g/4", midi: 67 }, { key: "f/4", midi: 65 }, { key: "f/4", midi: 65 }, { key: "e/4", midi: 64 }, { key: "e/4", midi: 64 }, { key: "d/4", midi: 62 },
+            { key: "c/4", midi: 60 }, { key: "c/4", midi: 60 }, { key: "g/4", midi: 67 }, { key: "g/4", midi: 67 }, { key: "a/4", midi: 69 }, { key: "a/4", midi: 69 }, { key: "g/4", midi: 67 },
+            { key: "f/4", midi: 65 }, { key: "f/4", midi: 65 }, { key: "e/4", midi: 64 }, { key: "e/4", midi: 64 }, { key: "d/4", midi: 62 }, { key: "d/4", midi: 62 }, { key: "c/4", midi: 60 }
+        ];
+
+        let currentIndex = 0;
+        let lastMatchTime = 0;
+
+        function drawRow(id, notes, offset) {
+            const div = document.getElementById(id);
+            if (!div || !window.Vex) return;
+            div.innerHTML = "";
+            const VF = Vex.Flow;
+            const renderer = new VF.Renderer(div, VF.Renderer.Backends.SVG);
+            renderer.resize(850, 140);
+            const context = renderer.getContext();
+            const stave = new VF.Stave(10, 10, 800).addClef("treble").setContext(context).draw();
+
+            const vexNotes = notes.map((m, i) => {
+                const idx = offset + i;
+                const note = new VF.StaveNote({ keys: [m.key], duration: "q" });
+                let col = "black";
+                if (idx < currentIndex) col = "#2ecc71"; // Correct
+                else if (idx === currentIndex) col = "#ff0000"; // ACTIVE TARGET (RED)
+                note.setStyle({ fillStyle: col, strokeStyle: col });
+                return note;
+            });
+
+            const voice = new VF.Voice({ num_beats: 14, beat_value: 4 });
+            voice.addTickables(vexNotes);
+            new VF.Formatter().joinVoices([voice]).format([voice], 750);
+            voice.draw(context, stave);
+        }
+
+        function drawAll() {
+            drawRow("line1", melody.slice(0, 14), 0);
+            drawRow("line2", melody.slice(14, 28), 14);
+            drawRow("line3", melody.slice(28, 42), 28);
+        }
+
+        // Wait for library then draw immediately
+        window.onload = function() {
+            let attempts = 0;
+            const checkVex = setInterval(() => {
+                attempts++;
+                if (window.Vex) {
+                    drawAll();
+                    clearInterval(checkVex);
+                } else if (attempts > 50) {
+                    document.getElementById('status').innerText = "ERROR: Internet Connection Required";
+                    clearInterval(checkVex);
+                }
+            }, 100);
+        };
+
+        let audioCtx, analyzer, dataArray;
+        async function initAudio() {
+            try {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                const source = audioCtx.createMediaStreamSource(stream);
+                analyzer = audioCtx.createAnalyser();
+                source.connect(analyzer);
+                dataArray = new Float32Array(analyzer.fftSize);
+                document.getElementById('startBtn').style.display = 'none';
+                document.getElementById('status').innerText = "LIVE...";
+                update();
+            } catch(e) { alert("Please allow microphone access to play."); }
+        }
+
+        function playVictorySound() {
+            const notes = [60, 64, 67, 72, 76, 79, 84]; 
+            const duration = 7;
+            const now = audioCtx.currentTime;
+            notes.forEach((midi, i) => {
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = 'square';
+                osc.frequency.setValueAtTime(440 * Math.pow(2, (midi - 69) / 12), now + (i * 0.15));
+                gain.gain.setValueAtTime(0, now + (i * 0.15));
+                gain.gain.linearRampToValueAtTime(0.2, now + (i * 0.15) + 0.05);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+                osc.connect(gain); gain.connect(audioCtx.destination);
+                osc.start(now + (i * 0.15)); osc.stop(now + duration);
+            });
+        }
+
+        function update() {
+            analyzer.getFloatTimeDomainData(dataArray);
+            let pitch = autoCorrelate(dataArray, audioCtx.sampleRate);
+            let now = Date.now();
+            if (pitch !== -1 && (now - lastMatchTime > 600)) {
+                let midi = Math.round(12 * Math.log2(pitch / 440) + 69);
+                if (midi === melody[currentIndex].midi) {
+                    currentIndex++;
+                    lastMatchTime = now;
+                    drawAll();
+                    if (currentIndex >= melody.length) {
+                        document.getElementById('victory-screen').style.display = 'block';
+                        playVictorySound();
+                        return;
+                    }
+                }
+            }
+            requestAnimationFrame(update);
+        }
+
+        function autoCorrelate(buf, sr) {
+            let rms = 0; for (let i=0; i<buf.length; i++) rms += buf[i]*buf[i];
+            if (Math.sqrt(rms/buf.length) < 0.02) return -1;
+            let c = new Array(buf.length).fill(0);
+            for (let i=0; i<buf.length; i++) for (let j=0; j<buf.length-i; j++) c[i] = c[i] + buf[j]*buf[j+i];
+            let d=0; while (c[d]>c[d+1]) d++;
+            let maxv=-1, maxp=-1;
+            for (let i=d; i<buf.length; i++) { if (c[i]>maxv) { maxv=c[i]; maxp=i; } }
+            return sr/maxp;
+        }
+    </script>
+<script>
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('sw.js');
+  }
+</script>
+</body>
+</html>
